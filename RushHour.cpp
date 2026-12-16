@@ -3,7 +3,6 @@
 //  Muhammad Rumaan (260201080) & Somia Iqbal (260201018)
 //
 //  Simple version: only variables, arrays, functions, conditions and loops.
-//  (No structs, no enums, no pointers, no new/delete.)
 //
 //  Compile:
 //      g++ game.cpp util.cpp -o game -lGL -lGLU -lglut -lGLEW -lpthread -lX11
