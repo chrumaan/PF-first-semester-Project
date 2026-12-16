@@ -1,0 +1,369 @@
+// ============================================================================
+//  RUSH HOUR (Programming Fundamentals - CS07)
+//  Muhammad Rumaan (260201080) & Somia Iqbal (260201018)
+//
+//  Simple version: only variables, arrays, functions, conditions and loops.
+//  (No structs, no enums, no pointers, no new/delete.)
+//
+//  Compile:
+//      g++ game.cpp util.cpp -o game -lGL -lGLU -lglut -lGLEW -lpthread -lX11
+// ============================================================================
+
+#include "util.h"
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <cstdlib>
+
+using namespace std;
+
+// ============================================================================
+//  CONSTANTS
+// ============================================================================
+
+const int GRID_SIZE = 20;
+const int CELL_SIZE = 36;
+const int BOARD_X = 20;
+const int BOARD_Y = 55;
+const int HUD_X = 760;
+
+// Board cell types
+const int ROAD = 0;
+const int BUILDING = 1;
+const int TREE = 2;
+const int BOX = 3;
+
+// Taxi types
+const int YELLOW_TAXI = 0;
+const int RED_TAXI = 1;
+
+const int MAX_CARS = 20;
+const int MAX_PASSENGERS = 5;
+const int MAX_HIGHSCORES = 5;
+const int GAME_TIME_MS = 180000;
+const int WIN_SCORE = 100;
+
+// Screens
+const int MAIN_MENU = 0;
+const int LEADERBOARD = 1;
+const int SETUP = 2;
+const int HELP = 3;
+const int PLAYING = 4;
+const int GAMEOVER = 5;
+
+// Direction vectors: Up, Right, Down, Left
+const int dRow[4] = { -1, 0, 1, 0 };
+const int dCol[4] = { 0, 1, 0, -1 };
+
+// ============================================================================
+//  GLOBAL VARIABLES
+// ============================================================================
+
+int currentScreen = MAIN_MENU;
+
+// Board
+int board[GRID_SIZE][GRID_SIZE];
+
+// Player taxi (simple variables)
+int taxiRow = 0;
+int taxiCol = 0;
+int taxiColor = 0;
+bool taxiCarrying = false;
+int taxiDestRow = -1;
+int taxiDestCol = -1;
+int taxiHitCooldown = 0;
+
+// Traffic cars (parallel arrays: index i = car i)
+int carRow[MAX_CARS];
+int carCol[MAX_CARS];
+int carDir[MAX_CARS];
+int carColor[MAX_CARS];
+bool carActive[MAX_CARS];
+int carOvertakeTimer[MAX_CARS];
+
+// Passengers (parallel arrays)
+int pasRow[MAX_PASSENGERS];
+int pasCol[MAX_PASSENGERS];
+int pasDestRow[MAX_PASSENGERS];
+int pasDestCol[MAX_PASSENGERS];
+bool pasActive[MAX_PASSENGERS];
+
+// Leaderboard
+string highNames[MAX_HIGHSCORES];
+int highScores[MAX_HIGHSCORES];
+int highCount = 0;
+
+// Game stats
+string playerName = "";
+int selectedColorChoice = 0;   // 0 = Yellow, 1 = Red, 2 = Random
+int score = 0;
+int passengersDropped = 0;
+int overtakesCount = 0;
+int activeCarCount = 4;
+int elapsedMs = 0;
+bool autoMode = false;
+bool scoreSaved = false;
+
+int trafficMoveInterval = 6;
+int trafficTickCounter = 0;
+int autoTickCounter = 0;
+
+string statusMessage = "Welcome! Pick up passengers with SPACE.";
+int statusTimer = 0;
+
+// Auto-drive shortest path
+int pathRows[400];
+int pathCols[400];
+int pathLength = 0;
+
+// ============================================================================
+//  FUNCTION PROTOTYPES
+// ============================================================================
+
+void loadHighScores();
+void saveHighScores(string name, int newScore);
+bool boardIsConnected();
+void generateBoard();
+bool isCarAt(int r, int c, int ignoreIndex);
+bool isPassengerAt(int r, int c);
+bool isCellFree(int r, int c);
+int countPassengers();
+void spawnPassenger(int index);
+void spawnCar(int index);
+void updateStatus(string msg);
+void initNewGame();
+void checkOvertake();
+void movePlayer(int dr, int dc);
+void handleSpace();
+void moveTrafficCars();
+bool findPath(int startR, int startC, int goalR, int goalC, bool avoidCars);
+void autoDriveStep();
+
+int screenX(int col);
+int screenY(int row);
+void drawBoard();
+void drawAutoPath();
+void drawObstacles();
+void drawPassengers();
+void drawCars();
+void drawTaxi();
+void drawHUD();
+void drawMainMenu();
+void drawLeaderboard();
+void drawSetup();
+void drawHelp();
+void drawGameOver();
+
+// ============================================================================
+//  HIGH SCORES (file handling)
+// ============================================================================
+
+void loadHighScores() {
+    highCount = 0;
+    for (int i = 0; i < MAX_HIGHSCORES; i++) {
+        highNames[i] = "---";
+        highScores[i] = 0;
+    }
+
+    ifstream inFile("highscores.txt");
+    if (!inFile.is_open()) {
+        return;
+    }
+
+    string n;
+    int s;
+    while (highCount < MAX_HIGHSCORES && (inFile >> n >> s)) {
+        highNames[highCount] = n;
+        highScores[highCount] = s;
+        highCount++;
+    }
+    inFile.close();
+}
+
+void saveHighScores(string name, int newScore) {
+    if (name == "") {
+        name = "Driver";
+    }
+    for (int i = 0; i < (int)name.size(); i++) {
+        if (name[i] == ' ') {
+            name[i] = '_';
+        }
+    }
+
+    // Temporary arrays with room for one extra entry
+    string tempNames[MAX_HIGHSCORES + 1];
+    int tempScores[MAX_HIGHSCORES + 1];
+    int total = highCount;
+
+    for (int i = 0; i < total; i++) {
+        tempNames[i] = highNames[i];
+        tempScores[i] = highScores[i];
+    }
+    tempNames[total] = name;
+    tempScores[total] = newScore;
+    total++;
+
+    // Bubble sort (highest first)
+    for (int i = 0; i < total - 1; i++) {
+        for (int j = 0; j < total - i - 1; j++) {
+            if (tempScores[j] < tempScores[j + 1]) {
+                int t = tempScores[j];
+                tempScores[j] = tempScores[j + 1];
+                tempScores[j + 1] = t;
+
+                string tn = tempNames[j];
+                tempNames[j] = tempNames[j + 1];
+                tempNames[j + 1] = tn;
+            }
+        }
+    }
+
+    if (total > MAX_HIGHSCORES) {
+        highCount = MAX_HIGHSCORES;
+    } else {
+        highCount = total;
+    }
+    for (int i = 0; i < highCount; i++) {
+        highNames[i] = tempNames[i];
+        highScores[i] = tempScores[i];
+    }
+
+    ofstream outFile("highscores.txt");
+    if (outFile.is_open()) {
+        for (int i = 0; i < highCount; i++) {
+            outFile << highNames[i] << " " << highScores[i] << "\n";
+        }
+        outFile.close();
+    }
+}
+
+// ============================================================================
+//  BOARD GENERATION (35% buildings, every road cell reachable)
+// ============================================================================
+
+// Checks that all 4 corners are roads and all road cells connect to (0,0)
+bool boardIsConnected() {
+    if (board[0][0] != ROAD || board[0][GRID_SIZE - 1] != ROAD ||
+        board[GRID_SIZE - 1][0] != ROAD || board[GRID_SIZE - 1][GRID_SIZE - 1] != ROAD) {
+        return false;
+    }
+
+    bool visited[GRID_SIZE][GRID_SIZE];
+    int qR[400];
+    int qC[400];
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            visited[r][c] = false;
+        }
+    }
+
+    int front = 0;
+    int rear = 0;
+    qR[rear] = 0;
+    qC[rear] = 0;
+    rear++;
+    visited[0][0] = true;
+
+    while (front < rear) {
+        int cr = qR[front];
+        int cc = qC[front];
+        front++;
+
+        for (int d = 0; d < 4; d++) {
+            int nr = cr + dRow[d];
+            int nc = cc + dCol[d];
+            if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
+                if (!visited[nr][nc] && board[nr][nc] == ROAD) {
+                    visited[nr][nc] = true;
+                    qR[rear] = nr;
+                    qC[rear] = nc;
+                    rear++;
+                }
+            }
+        }
+    }
+
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            if (board[r][c] == ROAD && !visited[r][c]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+void generateBoard() {
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            board[r][c] = ROAD;
+        }
+    }
+
+    // List of cells where a building may go (not corners / start area)
+    int candR[400];
+    int candC[400];
+    int candCount = 0;
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            if ((r == 0 && c == 0) || (r == 0 && c == 1) || (r == 1 && c == 0) ||
+                (r == 0 && c == GRID_SIZE - 1) ||
+                (r == GRID_SIZE - 1 && c == 0) ||
+                (r == GRID_SIZE - 1 && c == GRID_SIZE - 1)) {
+                continue;
+            }
+            candR[candCount] = r;
+            candC[candCount] = c;
+            candCount++;
+        }
+    }
+
+    // Shuffle the list
+    for (int i = candCount - 1; i > 0; i--) {
+        int j = (int)GetRandInRange(0, i + 1);
+        int tr = candR[i];
+        candR[i] = candR[j];
+        candR[j] = tr;
+        int tc = candC[i];
+        candC[i] = candC[j];
+        candC[j] = tc;
+    }
+
+    // Place 140 buildings (35% of 400) if the board stays connected
+    int placed = 0;
+    for (int i = 0; i < candCount && placed < 140; i++) {
+        board[candR[i]][candC[i]] = BUILDING;
+        if (boardIsConnected()) {
+            placed++;
+        } else {
+            board[candR[i]][candC[i]] = ROAD;
+        }
+    }
+
+    // Place 14 obstacles (alternating tree and box)
+    int obsPlaced = 0;
+    int tries = 0;
+    while (obsPlaced < 14 && tries < 300) {
+        tries++;
+        int r = (int)GetRandInRange(0, GRID_SIZE);
+        int c = (int)GetRandInRange(0, GRID_SIZE);
+        if (r + c <= 2 ||
+            (r == 0 && c == GRID_SIZE - 1) ||
+            (r == GRID_SIZE - 1 && c == 0) ||
+            (r == GRID_SIZE - 1 && c == GRID_SIZE - 1)) {
+            continue;
+        }
+        if (board[r][c] == ROAD) {
+            if (obsPlaced % 2 == 0) {
+                board[r][c] = TREE;
+            } else {
+                board[r][c] = BOX;
+            }
+            if (boardIsConnected()) {
+                obsPlaced++;
+            } else {
+                board[r][c] = ROAD;
+            }
+        }
+    }
+}
