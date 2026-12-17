@@ -363,3 +363,137 @@ void generateBoard() {
         }
     }
 }
+// ============================================================================
+//  HELPERS & SPAWNING
+// ============================================================================
+
+bool isCarAt(int r, int c, int ignoreIndex) {
+    for (int i = 0; i < activeCarCount; i++) {
+        if (i == ignoreIndex) continue;
+        if (carActive[i] && carRow[i] == r && carCol[i] == c) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool isPassengerAt(int r, int c) {
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+        if (pasActive[i] && pasRow[i] == r && pasCol[i] == c) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool isCellFree(int r, int c) {
+    if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return false;
+    if (board[r][c] != ROAD) return false;
+    if (taxiRow == r && taxiCol == c) return false;
+    if (isCarAt(r, c, -1)) return false;
+    if (isPassengerAt(r, c)) return false;
+    return true;
+}
+
+int countPassengers() {
+    int count = 0;
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+        if (pasActive[i]) count++;
+    }
+    return count;
+}
+
+void spawnPassenger(int index) {
+    int pr = 0;
+    int pc = 0;
+    for (int tries = 0; tries < 500; tries++) {
+        pr = (int)GetRandInRange(0, GRID_SIZE);
+        pc = (int)GetRandInRange(0, GRID_SIZE);
+        if (isCellFree(pr, pc)) break;
+    }
+
+    int dr = 0;
+    int dc = 0;
+    for (int tries = 0; tries < 500; tries++) {
+        dr = (int)GetRandInRange(0, GRID_SIZE);
+        dc = (int)GetRandInRange(0, GRID_SIZE);
+        if (board[dr][dc] == ROAD && !(dr == pr && dc == pc)) break;
+    }
+
+    pasRow[index] = pr;
+    pasCol[index] = pc;
+    pasDestRow[index] = dr;
+    pasDestCol[index] = dc;
+    pasActive[index] = true;
+}
+
+void spawnCar(int index) {
+    // Traffic cars are never RED or YELLOW
+    int allowedColors[6] = { BLUE, CYAN, PURPLE, DARK_ORANGE, MAGENTA, TEAL };
+
+    int cr = 0;
+    int cc = 0;
+    for (int tries = 0; tries < 500; tries++) {
+        cr = (int)GetRandInRange(0, GRID_SIZE);
+        cc = (int)GetRandInRange(0, GRID_SIZE);
+        if (cr + cc <= 2) continue;
+        if (isCellFree(cr, cc)) break;
+    }
+
+    carRow[index] = cr;
+    carCol[index] = cc;
+    carDir[index] = (int)GetRandInRange(0, 4);
+    carColor[index] = allowedColors[index % 6];
+    carActive[index] = true;
+    carOvertakeTimer[index] = 0;
+}
+
+void updateStatus(string msg) {
+    statusMessage = msg;
+    statusTimer = 60;
+}
+
+void initNewGame() {
+    generateBoard();
+
+    int finalColor = selectedColorChoice;
+    if (finalColor == 2) {
+        finalColor = (int)GetRandInRange(0, 2);
+    }
+
+    taxiRow = 0;
+    taxiCol = 0;
+    taxiColor = finalColor;
+    taxiCarrying = false;
+    taxiDestRow = -1;
+    taxiDestCol = -1;
+    taxiHitCooldown = 0;
+
+    score = 0;
+    passengersDropped = 0;
+    overtakesCount = 0;
+    activeCarCount = 4;
+    elapsedMs = 0;
+    autoMode = false;
+    scoreSaved = false;
+    trafficMoveInterval = 6;
+    trafficTickCounter = 0;
+    autoTickCounter = 0;
+    pathLength = 0;
+
+    for (int i = 0; i < MAX_CARS; i++) {
+        carActive[i] = false;
+    }
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+        pasActive[i] = false;
+    }
+
+    for (int i = 0; i < activeCarCount; i++) {
+        spawnCar(i);
+    }
+    for (int i = 0; i < 4; i++) {
+        spawnPassenger(i);
+    }
+
+    updateStatus("Drive! Press SPACE near a passenger.");
+}
