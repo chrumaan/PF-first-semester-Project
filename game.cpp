@@ -497,3 +497,45 @@ void initNewGame() {
 
     updateStatus("Drive! Press SPACE near a passenger.");
 }
+// ============================================================================
+//  GAMEPLAY
+// ============================================================================
+
+void checkOvertake() {
+    for (int i = 0; i < activeCarCount; i++) {
+        if (!carActive[i] || carOvertakeTimer[i] > 0) continue;
+
+        int dr = ABS(taxiRow - carRow[i]);
+        int dc = ABS(taxiCol - carCol[i]);
+
+        if ((dr == 1 && dc == 0) || (dr == 0 && dc == 1)) {
+            score += 1;
+            overtakesCount++;
+            carOvertakeTimer[i] = 25;
+            updateStatus("Overtake! +1 point");
+        }
+    }
+}
+
+void movePlayer(int dr, int dc) {
+    int nr = taxiRow + dr;
+    int nc = taxiCol + dc;
+
+    if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) {
+        return;
+    }
+    if (board[nr][nc] == BUILDING) {
+        return;
+    }
+
+    // Tree or box
+    if (board[nr][nc] == TREE || board[nr][nc] == BOX) {
+        if (taxiHitCooldown == 0) {
+            int penalty = 4;
+            if (taxiColor == RED_TAXI) penalty = 2;
+            score -= penalty;
+            taxiHitCooldown = 8;
+            updateStatus("Hit obstacle! -" + Num2Str(penalty) + " pts");
+        }
+        return;
+    }
