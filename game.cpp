@@ -539,3 +539,55 @@ void movePlayer(int dr, int dc) {
         }
         return;
     }
+     // Passenger
+    if (isPassengerAt(nr, nc)) {
+        if (taxiHitCooldown == 0) {
+            score -= 5;
+            taxiHitCooldown = 10;
+            updateStatus("Hit passenger! -5 pts");
+        }
+        return;
+    }
+
+    // Another car
+    if (isCarAt(nr, nc, -1)) {
+        if (taxiHitCooldown == 0) {
+            int penalty = 2;
+            if (taxiColor == RED_TAXI) penalty = 3;
+            score -= penalty;
+            taxiHitCooldown = 10;
+            updateStatus("Hit another car! -" + Num2Str(penalty) + " pts");
+        }
+        return;
+    }
+
+    taxiRow = nr;
+    taxiCol = nc;
+    checkOvertake();
+}
+
+void handleSpace() {
+    if (!taxiCarrying) {
+        // Pick up a passenger standing next to the taxi
+        for (int i = 0; i < MAX_PASSENGERS; i++) {
+            if (!pasActive[i]) continue;
+            int dist = ABS(taxiRow - pasRow[i]) + ABS(taxiCol - pasCol[i]);
+            if (dist <= 1) {
+                taxiCarrying = true;
+                taxiDestRow = pasDestRow[i];
+                taxiDestCol = pasDestCol[i];
+                pasActive[i] = false;
+                updateStatus("Picked up! Go to GREEN cell.");
+                return;
+            }
+        }
+        updateStatus("Move next to a passenger first!");
+    } else {
+        if (taxiRow == taxiDestRow && taxiCol == taxiDestCol) {
+            taxiCarrying = false;
+            taxiDestRow = -1;
+            taxiDestCol = -1;
+            score += 10;
+            passengersDropped++;
+            updateStatus("Passenger dropped! +10 pts");
+
