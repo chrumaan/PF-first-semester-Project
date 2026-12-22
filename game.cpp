@@ -616,3 +616,138 @@ void handleSpace() {
         }
     }
 }
+void moveTrafficCars() {
+    for (int i = 0; i < activeCarCount; i++) {
+        if (!carActive[i]) continue;
+
+        int r = carRow[i];
+        int c = carCol[i];
+        int d = carDir[i];
+
+        // Directions to try: straight, right, left, back
+        int tryList[4];
+        tryList[0] = d;
+        tryList[1] = (d + 1) % 4;
+        tryList[2] = (d + 3) % 4;
+        tryList[3] = (d + 2) % 4;
+
+        // 20% chance to turn instead of going straight
+        if (GetRandInRange(0, 10) < 2) {
+            int tmp = tryList[0];
+            tryList[0] = tryList[1];
+            tryList[1] = tmp;
+        }
+
+        for (int k = 0; k < 4; k++) {
+            int nr = r + dRow[tryList[k]];
+            int nc = c + dCol[tryList[k]];
+
+            if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+            if (board[nr][nc] != ROAD) continue;
+            if (isPassengerAt(nr, nc)) continue;
+            if (isCarAt(nr, nc, i)) continue;
+
+            // Car runs into the player's taxi
+            if (taxiRow == nr && taxiCol == nc) {
+                if (taxiHitCooldown == 0) {
+                    int penalty = 2;
+                    if (taxiColor == RED_TAXI) penalty = 3;
+                    score -= penalty;
+                    taxiHitCooldown = 10;
+                    updateStatus("Traffic hit you! -" + Num2Str(penalty) + " pts");
+                }
+                continue;
+            }
+
+            carRow[i] = nr;
+            carCol[i] = nc;
+            carDir[i] = tryList[k];
+            break;
+        }
+    }
+}
+
+// ============================================================================
+//  AUTO-DRIVE (BFS shortest path)
+// ============================================================================
+
+bool findPath(int startR, int startC, int goalR, int goalC, bool avoidCars) {
+    bool visited[GRID_SIZE][GRID_SIZE];
+    int parentR[GRID_SIZE][GRID_SIZE];
+    int parentC[GRID_SIZE][GRID_SIZE];
+    int qR[400];
+    int qC[400];
+
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            visited[r][c] = false;
+            parentR[r][c] = -1;
+            parentC[r][c] = -1;
+        }
+    }
+
+    int front = 0;
+    int rear = 0;
+    qR[rear] = startR;
+    qC[rear] = startC;
+    rear++;
+    visited[startR][startC] = true;
+
+    bool found = false;
+    while (front < rear) {
+        int cr = qR[front];
+        int cc = qC[front];
+        front++;
+
+        if (cr == goalR && cc == goalC) {
+            found = true;
+            break;
+        }
+
+        for (int d = 0; d < 4; d++) {
+            int nr = cr + dRow[d];
+            int nc = cc + dCol[d];
+
+            if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+            if (visited[nr][nc]) continue;
+            if (board[nr][nc] != ROAD) continue;
+            if (isPassengerAt(nr, nc)) continue;
+            if (avoidCars && isCarAt(nr, nc, -1)) continue;
+
+            visited[nr][nc] = true;
+            parentR[nr][nc] = cr;
+            parentC[nr][nc] = cc;
+            qR[rear] = nr;
+            qC[rear] = nc;
+            rear++;
+        }
+    }
+
+    if (!found) {
+        pathLength = 0;
+        return false;
+    }
+
+    // Walk back from goal to start, then reverse into pathRows/pathCols
+    int revR[400];
+    int revC[400];
+    int len = 0;
+    int tr = goalR;
+    int tc = goalC;
+    while (!(tr == startR && tc == startC)) {
+        revR[len] = tr;
+        revC[len] = tc;
+        len++;
+        int pr = parentR[tr][tc];
+        int pc = parentC[tr][tc];
+        tr = pr;
+        tc = pc;
+    }
+
+    pathLength = len;
+    for (int i = 0; i < len; i++) {
+        pathRows[i] = revR[len - 1 - i];
+        pathCols[i] = revC[len - 1 - i];
+    }
+    return true;
+}
