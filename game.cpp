@@ -751,3 +751,38 @@ bool findPath(int startR, int startC, int goalR, int goalC, bool avoidCars) {
     }
     return true;
 }
+void autoDriveStep() {
+    if (!autoMode) {
+        pathLength = 0;
+        return;
+    }
+
+    if (taxiCarrying) {
+        // Arrived? Drop the passenger.
+        if (taxiRow == taxiDestRow && taxiCol == taxiDestCol) {
+            handleSpace();
+            pathLength = 0;
+            return;
+        }
+        bool ok = findPath(taxiRow, taxiCol, taxiDestRow, taxiDestCol, true);
+        if (!ok) {
+            ok = findPath(taxiRow, taxiCol, taxiDestRow, taxiDestCol, false);
+        }
+        if (ok && pathLength > 0) {
+            int nextR = pathRows[0];
+            int nextC = pathCols[0];
+            if (!isCarAt(nextR, nextC, -1)) {
+                movePlayer(nextR - taxiRow, nextC - taxiCol);
+            }
+        }
+    } else {
+        // Already next to a passenger? Pick up.
+        for (int i = 0; i < MAX_PASSENGERS; i++) {
+            if (!pasActive[i]) continue;
+            int dist = ABS(taxiRow - pasRow[i]) + ABS(taxiCol - pasCol[i]);
+            if (dist <= 1) {
+                handleSpace();
+                pathLength = 0;
+                return;
+            }
+        }
