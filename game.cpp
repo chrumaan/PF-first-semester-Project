@@ -591,3 +591,28 @@ void handleSpace() {
             passengersDropped++;
             updateStatus("Passenger dropped! +10 pts");
 
+    // Keep passengers waiting on the board
+            int needed = 4 - countPassengers();
+            for (int i = 0; i < MAX_PASSENGERS && needed > 0; i++) {
+                if (!pasActive[i]) {
+                    spawnPassenger(i);
+                    needed--;
+                }
+            }
+
+            // Every 2 drops: one more car and faster traffic
+            if (passengersDropped % 2 == 0) {
+                if (activeCarCount < MAX_CARS) {
+                    spawnCar(activeCarCount);
+                    activeCarCount++;
+                }
+                if (trafficMoveInterval > 2) {
+                    trafficMoveInterval--;
+                }
+                updateStatus("Drop +10! Traffic increased!");
+            }
+        } else {
+            updateStatus("Drop only at the GREEN destination!");
+        }
+    }
+}
