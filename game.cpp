@@ -786,3 +786,112 @@ void autoDriveStep() {
                 return;
             }
         }
+  // Find the shortest path to any cell next to a passenger
+        int bestLen = 9999;
+        int bestPathR[400];
+        int bestPathC[400];
+
+        for (int i = 0; i < MAX_PASSENGERS; i++) {
+            if (!pasActive[i]) continue;
+            for (int d = 0; d < 4; d++) {
+                int ar = pasRow[i] + dRow[d];
+                int ac = pasCol[i] + dCol[d];
+                if (ar < 0 || ar >= GRID_SIZE || ac < 0 || ac >= GRID_SIZE) continue;
+                if (board[ar][ac] != ROAD || isPassengerAt(ar, ac)) continue;
+
+                if (findPath(taxiRow, taxiCol, ar, ac, true)) {
+                    if (pathLength > 0 && pathLength < bestLen) {
+                        bestLen = pathLength;
+                        for (int k = 0; k < pathLength; k++) {
+                            bestPathR[k] = pathRows[k];
+                            bestPathC[k] = pathCols[k];
+                        }
+                    }
+                }
+            }
+        }
+
+        if (bestLen < 9999) {
+            pathLength = bestLen;
+            for (int k = 0; k < bestLen; k++) {
+                pathRows[k] = bestPathR[k];
+                pathCols[k] = bestPathC[k];
+            }
+            if (!isCarAt(pathRows[0], pathCols[0], -1)) {
+                movePlayer(pathRows[0] - taxiRow, pathCols[0] - taxiCol);
+            }
+        }
+    }
+}
+
+// ============================================================================
+//  DRAWING
+// ============================================================================
+
+int screenX(int col) {
+    return BOARD_X + col * CELL_SIZE;
+}
+
+int screenY(int row) {
+    return BOARD_Y + (GRID_SIZE - 1 - row) * CELL_SIZE;
+}
+
+void drawBoard() {
+    DrawRectangle(BOARD_X - 4, BOARD_Y - 4,
+                  GRID_SIZE * CELL_SIZE + 8, GRID_SIZE * CELL_SIZE + 8,
+                  colors[DARK_SLATE_GRAY]);
+
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            int sx = screenX(c);
+            int sy = screenY(r);
+
+            if (board[r][c] == BUILDING) {
+                DrawSquare(sx, sy, CELL_SIZE, colors[BLACK]);
+                DrawRectangle(sx + 6, sy + 6, CELL_SIZE - 12, CELL_SIZE - 12, colors[DIM_GRAY]);
+                DrawSquare(sx + 10, sy + 10, CELL_SIZE - 20, colors[BLACK]);
+            } else {
+                DrawSquare(sx, sy, CELL_SIZE, colors[WHITE]);
+                DrawLine(sx, sy, sx + CELL_SIZE, sy, 1, colors[LIGHT_GRAY]);
+                DrawLine(sx, sy, sx, sy + CELL_SIZE, 1, colors[LIGHT_GRAY]);
+            }
+        }
+    }
+
+    // Green destination cell
+    if (taxiCarrying && taxiDestRow >= 0) {
+        int dx = screenX(taxiDestCol);
+        int dy = screenY(taxiDestRow);
+        DrawSquare(dx + 2, dy + 2, CELL_SIZE - 4, colors[GREEN]);
+        DrawSquare(dx + 9, dy + 9, CELL_SIZE - 18, colors[LIME_GREEN]);
+    }
+}
+
+void drawAutoPath() {
+    if (!autoMode || pathLength <= 0) return;
+    for (int i = 0; i < pathLength; i++) {
+        int sx = screenX(pathCols[i]);
+        int sy = screenY(pathRows[i]);
+        DrawCircle(sx + CELL_SIZE / 2.0f, sy + CELL_SIZE / 2.0f, 4.0f, colors[DODGER_BLUE]);
+    }
+}
+
+void drawObstacles() {
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            if (board[r][c] != TREE && board[r][c] != BOX) continue;
+
+            int sx = screenX(c);
+            int sy = screenY(r);
+
+            if (board[r][c] == TREE) {
+                DrawRectangle(sx + 15, sy + 4, 6, 12, colors[SADDLE_BROWN]);
+                DrawCircle(sx + 18, sy + 22, 10, colors[FOREST_GREEN]);
+            } else {
+                DrawSquare(sx + 6, sy + 6, CELL_SIZE - 12, colors[PERU]);
+                DrawLine(sx + 6, sy + 6, sx + CELL_SIZE - 6, sy + CELL_SIZE - 6, 2, colors[SADDLE_BROWN]);
+                DrawLine(sx + 6, sy + CELL_SIZE - 6, sx + CELL_SIZE - 6, sy + 6, 2, colors[SADDLE_BROWN]);
+            }
+        }
+    }
+}
