@@ -468,3 +468,42 @@ int screenX(int col) {
 int screenY(int row) {
     return BOARD_Y + (GRID_SIZE - 1 - row) * CELL_SIZE;
 }
+void drawBoard() {
+    DrawRectangle(BOARD_X - 4, BOARD_Y - 4,
+                  GRID_SIZE * CELL_SIZE + 8, GRID_SIZE * CELL_SIZE + 8,
+                  colors[DARK_SLATE_GRAY]);
+
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            int sx = screenX(c);
+            int sy = screenY(r);
+
+            if (board[r][c] == BUILDING) {
+                DrawSquare(sx, sy, CELL_SIZE, colors[BLACK]);
+                DrawRectangle(sx + 6, sy + 6, CELL_SIZE - 12, CELL_SIZE - 12, colors[BLACKO]);
+                DrawSquare(sx + 10, sy + 10, CELL_SIZE - 20, colors[BLACK]);
+            } else {
+                DrawSquare(sx, sy, CELL_SIZE, colors[WHITE]);
+                DrawLine(sx, sy, sx + CELL_SIZE, sy, 1, colors[GAINSBORO]);
+                DrawLine(sx, sy, sx, sy + CELL_SIZE, 1, colors[GAINSBORO]);
+            }
+        }
+    }
+
+    // Green destination cell
+    if (taxiCarrying && taxiDestRow >= 0) {
+        int dx = screenX(taxiDestCol);
+        int dy = screenY(taxiDestRow);
+        DrawSquare(dx + 2, dy + 2, CELL_SIZE - 4, colors[GREEN]);
+        DrawSquare(dx + 9, dy + 9, CELL_SIZE - 18, colors[SPRING_GREEN]);
+    }
+}
+
+void drawAutoPath() {
+    if (!autoMode || pathLength <= 0) return;
+    for (int i = 0; i < pathLength; i++) {
+        int sx = screenX(pathCols[i]);
+        int sy = screenY(pathRows[i]);
+        DrawCircle(sx + CELL_SIZE / 2.0f, sy + CELL_SIZE / 2.0f, 4.0f, colors[DODGER_BLUE]);
+    }
+}
