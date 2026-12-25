@@ -507,3 +507,344 @@ void drawAutoPath() {
         DrawCircle(sx + CELL_SIZE / 2.0f, sy + CELL_SIZE / 2.0f, 4.0f, colors[DODGER_BLUE]);
     }
 }
+void drawObstacles() {
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            if (board[r][c] != TREE && board[r][c] != BOX) continue;
+
+            int sx = screenX(c);
+            int sy = screenY(r);
+
+            if (board[r][c] == TREE) {
+                DrawRectangle(sx + 15, sy + 4, 6, 12, colors[SADDLE_BROWN]);
+                DrawCircle(sx + 16, sy + 21, 10, colors[FOREST_GREEN]);
+            } else {
+                DrawSquare(sx + 6, sy + 6, CELL_SIZE - 12, colors[PERU]);
+                DrawLine(sx + 6, sy + 6, sx + CELL_SIZE - 6, sy + CELL_SIZE - 6, 2, colors[SADDLE_BROWN]);
+                DrawLine(sx + 6, sy + CELL_SIZE - 6, sx + CELL_SIZE - 6, sy + 6, 2, colors[SADDLE_BROWN]);
+            }
+        }
+    }
+}
+
+void drawPassengers() {
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+        int cx = screenX(pasCol[i]) + CELL_SIZE / 2;
+        int cy = screenY(pasRow[i]) + CELL_SIZE / 2;
+
+        // Stick figure
+        DrawCircle(cx, cy + 9, 4.5f, colors[BLACK]);
+        DrawLine(cx, cy + 4, cx, cy - 6, 4, colors[CRIMSON]);
+        DrawLine(cx - 7, cy + 1, cx + 7, cy + 1, 3, colors[CRIMSON]);
+        DrawLine(cx, cy - 6, cx - 5, cy - 14, 2, colors[BLACK]);
+        DrawLine(cx, cy - 6, cx + 5, cy - 14, 2, colors[BLACK]);
+    }
+}
+
+// x and y are the centre of the car. Use a larger scale on the menu.
+void drawCar(int x, int y, int color, int scale) {
+    int s = scale;
+    DrawRectangle(x-9*s, y, 18*s, 9*s, colors[BLACK]);
+    DrawRectangle(x-7*s, y, 14*s, 7*s, colors[LIGHT_STEEL_BLUE]);
+    DrawRectangle(x-14*s, y-7*s, 28*s, 10*s, colors[BLACK]);
+    DrawRectangle(x-13*s, y-6*s, 26*s, 8*s, colors[color]);
+    for (int i = -8; i <= 8; i += 16) {
+        DrawCircle(x+i*s, y-6*s, 4*s, colors[BLACK]);
+        DrawCircle(x+i*s, y-6*s, 2*s, colors[WHITE]);
+    }
+    if (color == RED || color == YELLOW) {
+        DrawRectangle(x-4*s, y+9*s, 8*s, 3*s, colors[color]);
+        for (int i = -5; i <= 3; i += 4)
+            DrawSquare(x+i*s, y-3*s, 2*s+1, colors[BLACK]);
+    }
+}
+
+void drawCars() {
+    int paint[4] = {BLUE, TEAL, ROYAL_BLUE, MAGENTA};
+    for (int i = 0; i < activeCarCount; i++)
+        drawCar(screenX(carCol[i])+16, screenY(carRow[i])+16, paint[i%4], 1);
+
+    int color = YELLOW;
+    if (taxiColor == RED_TAXI) color = RED;
+    drawCar(screenX(taxiCol)+16, screenY(taxiRow)+16, color, 1);
+}
+
+void drawHUD() {
+    string clockText = Num2Str(secondsLeft / 60) + ":";
+    if (secondsLeft % 60 < 10) clockText += "0";
+    clockText += Num2Str(secondsLeft % 60);
+
+    DrawString(20, 701, "RUSH HOUR", colors[GOLD]);
+    DrawString(210, 701, playerName, colors[WHITE]);
+    DrawString(HUD_X, 665, "Time left     " + clockText, colors[WHITE]);
+    DrawString(HUD_X, 615, "Score          " + Num2Str(score) + " / 100", colors[GOLD]);
+    DrawString(HUD_X, 565, "Trips           " + Num2Str(passengersDropped), colors[WHITE]);
+    DrawString(HUD_X, 520, "Overtakes   " + Num2Str(overtakesCount), colors[WHITE]);
+    DrawString(HUD_X, 475, "Traffic        " + Num2Str(activeCarCount), colors[WHITE]);
+    DrawLine(HUD_X, 445, 965, 445, 2, colors[SLATE_GRAY]);
+
+    if (taxiCarrying) DrawString(HUD_X, 400, "Go to the green square", colors[SPRING_GREEN]);
+    else DrawString(HUD_X, 400, "Find a passenger", colors[GOLD]);
+    if (autoMode) DrawString(HUD_X, 335, "Auto drive on", colors[SPRING_GREEN]);
+    else DrawString(HUD_X, 335, "Manual driving", colors[WHITE]);
+
+    DrawString(HUD_X, 265, "Arrows    Drive", colors[WHITE]);
+    DrawString(HUD_X, 220, "Space      Pick up / drop", colors[WHITE]);
+    DrawString(HUD_X, 175, "A             Auto on / off", colors[WHITE]);
+    DrawString(HUD_X, 130, "M            Main menu", colors[WHITE]);
+    DrawString(HUD_X, 85,  "Esc          Exit", colors[WHITE]);
+    if (glutGet(GLUT_ELAPSED_TIME) < statusTimer)
+        DrawString(20, 12, statusMessage, colors[GOLD]);
+}
+
+// Share the left side across the menu, setup, rules and results screens.
+void drawPanel(string title) {
+    DrawRectangle(410, 0, 591, 731, colors[ALICE_BLUE]);
+    for (int i = 0; i < 12; i++) {
+        DrawSquare(44 + 20*i, 644 + 10*(i%2), 11, colors[GOLD]);
+        DrawSquare(54 + 20*i, 654 - 10*(i%2), 11, colors[GOLD]);
+    }
+    DrawString(44, 583, "R U S H   H O U R", colors[WHITE]);
+    DrawString(44, 537, "100 points in 3 minutes", colors[GOLD]);
+    int color = YELLOW;
+    if (selectedColorChoice == RED_TAXI) color = RED;
+    if (currentScreen == GAMEOVER && taxiColor == RED_TAXI) color = RED;
+    drawCar(196, 348, color, 8);
+    DrawLine(40, 258, 365, 258, 3, colors[SLATE_GRAY]);
+    DrawString(44, 143, "Muhammad Rumaan (260201080)", colors[WHITE]);
+    DrawString(44, 98, "Somia Iqbal (260201018)", colors[WHITE]);
+    DrawString(460, 607, title, colors[BLACK]);
+    DrawLine(460, 580, 946, 580, 2, colors[TEAL]);
+}
+
+void drawMainMenu() {
+    drawPanel("MAIN MENU");
+    DrawString(460, 495, "1     Start new game", colors[BLACK]);
+    DrawString(460, 425, "2     Top five drivers", colors[BLACK]);
+    DrawString(460, 355, "3     How to play", colors[BLACK]);
+    DrawString(460, 285, "4     Exit", colors[BLACK]);
+    DrawString(460, 100, "Press a number to choose.", colors[TEAL]);
+}
+
+void drawLeaderboard() {
+    drawPanel("TOP FIVE DRIVERS");
+    if (highCount == 0) DrawString(460, 440, "No scores yet.", colors[BLACK]);
+    for (int i = 0; i < highCount; i++) {
+        int y = 500 - 65*i;
+        DrawString(460, y, Num2Str(i+1), colors[TEAL]);
+        DrawString(515, y, highNames[i], colors[BLACK]);
+        DrawString(873, y, Num2Str(highScores[i]), colors[BLACK]);
+    }
+    DrawString(460, 100, "B or Esc     Main menu", colors[TEAL]);
+}
+
+void drawSetup() {
+    if (currentScreen == SETUP) {
+        drawPanel("CHOOSE YOUR TAXI");
+        DrawString(460, 490, "1     Yellow taxi     Faster", colors[BLACK]);
+        DrawString(460, 420, "2     Red taxi          Lower obstacle penalty", colors[BLACK]);
+        DrawString(460, 350, "3     Random colour", colors[BLACK]);
+    } else {
+        drawPanel("ENTER YOUR NAME");
+        DrawString(460, 463, playerName + "_", colors[BLACK]);
+        DrawLine(460, 445, 946, 445, 2, colors[SLATE_GRAY]);
+        DrawString(460, 385, "Enter up to 16 characters.", colors[BLACK]);
+        DrawString(460, 290, "Press Enter to drive.", colors[TEAL]);
+    }
+    DrawString(460, 100, "Esc     Back", colors[TEAL]);
+}
+
+void drawHelp() {
+    drawPanel("HOW TO PLAY");
+    DrawString(460, 515, "Use the arrow keys to drive.", colors[BLACK]);
+    DrawString(460, 465, "Press Space beside a passenger to pick up.", colors[BLACK]);
+    DrawString(460, 415, "Press Space on the green square for +10.", colors[BLACK]);
+    DrawString(460, 365, "Pass a car with a passenger for +1.", colors[BLACK]);
+    DrawString(460, 315, "Person -5       Tree or box -4 yellow, -2 red", colors[BLACK]);
+    DrawString(460, 265, "Car -2 yellow, -3 red", colors[BLACK]);
+    DrawString(460, 215, "A toggles automatic driving.", colors[BLACK]);
+    DrawString(460, 100, "B or Esc     Main menu", colors[TEAL]);
+}
+
+void drawGameOver() {
+    if (score >= WIN_SCORE) drawPanel("YOU WIN!");
+    else drawPanel("TIME IS UP");
+    DrawString(460, 515, playerName, colors[BLACK]);
+    DrawString(460, 455, "Final score     " + Num2Str(score), colors[BLACK]);
+    DrawString(460, 395, "Trips               " + Num2Str(passengersDropped), colors[BLACK]);
+    DrawString(460, 335, "Overtakes       " + Num2Str(overtakesCount), colors[BLACK]);
+    DrawString(460, 245, scoreMessage, colors[TEAL]);
+    DrawString(460, 100, "R     Play again           M     Main menu", colors[TEAL]);
+}
+
+// 6. FreeGLUT calls these functions for drawing, keys and time.
+
+void SetCanvasSize(int width, int height) {
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0, width, 0, height, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+}
+
+void GameDisplay() {
+    glClearColor(0.055f, 0.105f, 0.17f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    switch (currentScreen) {
+        case MAIN_MENU:   drawMainMenu(); break;
+        case LEADERBOARD: drawLeaderboard(); break;
+        case SETUP:
+        case ENTER_NAME:  drawSetup(); break;
+        case HELP:        drawHelp(); break;
+        case GAMEOVER:    drawGameOver(); break;
+        case PLAYING:
+            drawBoard();
+            drawAutoPath();
+            drawObstacles();
+            drawPassengers();
+            drawCars();
+            drawHUD();
+            break;
+    }
+    glutSwapBuffers();
+}
+
+int arrowDirection(int key) {
+    switch (key) {
+        case GLUT_KEY_UP:    return 0;
+        case GLUT_KEY_RIGHT: return 1;
+        case GLUT_KEY_DOWN:  return 2;
+        case GLUT_KEY_LEFT:  return 3;
+    }
+    return -1;
+}
+
+void drive(int now) {
+    if (now < nextMove) return;
+    if (!autoMode && heldDir == -1) return;
+
+    if (taxiColor == YELLOW_TAXI) nextMove = now + 100;
+    else nextMove = now + 150;
+    if (autoMode) autoDriveStep();
+    else movePlayer(heldDir);
+}
+
+void NonPrintableKeys(int key, int x, int y) {
+    if (currentScreen == PLAYING && !autoMode) {
+        heldDir = arrowDirection(key);
+        drive(glutGet(GLUT_ELAPSED_TIME));
+    }
+}
+
+void releaseKey(int key, int x, int y) {
+    if (heldDir == arrowDirection(key)) heldDir = -1;
+}
+
+void PrintableKeys(unsigned char key, int x, int y) {
+    if (key == KEY_ESC) {
+        if (currentScreen == MAIN_MENU || currentScreen == PLAYING || currentScreen == GAMEOVER)
+            glutLeaveMainLoop();
+        else if (currentScreen == ENTER_NAME) currentScreen = SETUP;
+        else currentScreen = MAIN_MENU;
+    } else if (currentScreen == MAIN_MENU) {
+        switch (key) {
+            case '1': currentScreen = SETUP; break;
+            case '2': currentScreen = LEADERBOARD; break;
+            case '3': currentScreen = HELP; break;
+            case '4': glutLeaveMainLoop(); break;
+        }
+    } else if (currentScreen == HELP || currentScreen == LEADERBOARD) {
+        if (key == 'b' || key == 'B') currentScreen = MAIN_MENU;
+    } else if (currentScreen == SETUP) {
+        if (key >= '1' && key <= '3') {
+            selectedColorChoice = key - '1';
+            playerName = "";
+            currentScreen = ENTER_NAME;
+        }
+    } else if (currentScreen == ENTER_NAME) {
+        if (key == 13 && playerName != "") initNewGame();
+        else if (key == 8 && playerName != "") playerName.erase(playerName.size()-1);
+        else if (playerName.size() < 16) {
+            if ((key >= 'a' && key <= 'z') || (key >= 'A' && key <= 'Z') ||
+                (key >= '0' && key <= '9') || (key == ' ' && playerName != ""))
+                playerName += key;
+        }
+    } else if (currentScreen == PLAYING) {
+        if (key == ' ') handleSpace();
+        if (key == 'm' || key == 'M') currentScreen = MAIN_MENU;
+        if (key == 'a' || key == 'A') {
+            autoMode = !autoMode;
+            heldDir = -1;
+            pathLength = 0;
+        }
+    } else if (currentScreen == GAMEOVER) {
+        if (key == 'r' || key == 'R') initNewGame();
+        if (key == 'm' || key == 'M') currentScreen = MAIN_MENU;
+    }
+    glutPostRedisplay();
+}
+
+void Timer(int unused) {
+    if (currentScreen == PLAYING) {
+        int now = glutGet(GLUT_ELAPSED_TIME);
+        int elapsed = now - startTime;
+        secondsLeft = GAME_TIME_MS / 1000 - elapsed / 1000;
+        if (secondsLeft <= 0) {
+            currentScreen = GAMEOVER;
+            saveHighScores();
+        } else {
+            if (now >= nextTraffic) {
+                moveTrafficCars();
+                // A shorter delay makes the cars faster after each pair of trips.
+                nextTraffic = now + 200 + 700 / (2 + passengersDropped / 2);
+            }
+            drive(now);
+        }
+        glutPostRedisplay();
+    }
+    glutTimerFunc(20, Timer, 0);
+}
+
+// Fix the mismatched colour names in the supplied palette for this file.
+void setColor(int color, int red, int green, int blue) {
+    colors[color][0] = red / 255.0;
+    colors[color][1] = green / 255.0;
+    colors[color][2] = blue / 255.0;
+}
+
+int main(int argc, char* argv[]) {
+    int windowWidth = 1000;
+    int windowHeight = 730;
+    setColor(YELLOW, 255, 222, 24);
+    setColor(GOLD, 255, 195, 45);
+    setColor(TEAL, 0, 107, 106);
+    setColor(FOREST_GREEN, 17, 139, 83);
+    setColor(SPRING_GREEN, 52, 248, 143);
+    setColor(DODGER_BLUE, 20, 127, 224);
+    setColor(BLACKO, 37, 54, 68);
+    setColor(GAINSBORO, 222, 227, 231);
+
+    InitRandomizer();
+    highScores = new int[MAX_HIGHSCORES];
+    loadHighScores();
+
+    glutInit(&argc, argv);
+    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA);
+    glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
+    glutInitWindowPosition(30, 15);
+    glutInitWindowSize(windowWidth, windowHeight);
+    glutCreateWindow("Rush Hour - Muhammad Rumaan & Somia Iqbal");
+    SetCanvasSize(windowWidth, windowHeight);
+
+    glutDisplayFunc(GameDisplay);
+    glutSpecialFunc(NonPrintableKeys);
+    glutKeyboardFunc(PrintableKeys);
+    glutSpecialUpFunc(releaseKey);
+    glutIgnoreKeyRepeat(1);
+    glutTimerFunc(20, Timer, 0);
+
+    glutMainLoop();
+    delete[] highScores;
+    return 0;
+}
