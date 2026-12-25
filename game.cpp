@@ -237,3 +237,81 @@ bool tooClose(int r, int c) {
     }
     return false;
 }
+void spawnCar() {
+    if (activeCarCount >= MAX_CARS - 4) return;  // Leave a free tile in each loop
+    int r, c;
+    // Take turns between the four areas and pick a random edge in each.
+    int area = activeCarCount % 4;
+    int tries = 0;
+    do {
+        tries++;
+        r = (area / 2) * 10 + GetRandInRange(0, 10);
+        c = (area % 2) * 10 + GetRandInRange(0, 10);
+    } while ((!edge(r) && !edge(c)) || isCarAt(r, c) ||
+             (r == taxiRow && c == taxiCol) || (tries < 100 && tooClose(r, c)));
+    carRow[activeCarCount] = r;
+    carCol[activeCarCount] = c;
+    activeCarCount++;
+}
+
+void updateStatus(string msg) {
+    statusMessage = msg;
+    statusTimer = glutGet(GLUT_ELAPSED_TIME) + 1800;
+}
+
+void initNewGame() {
+    taxiColor = selectedColorChoice;
+    if (taxiColor == 2) taxiColor = GetRandInRange(0, 2);
+    taxiRow = taxiCol = 0;
+    taxiCarrying = false;
+    taxiDestRow = taxiDestCol = -1;
+    score = passengersDropped = overtakesCount = 0;
+    taxiHitCooldown = pathLength = 0;
+    heldDir = lastDir = -1;
+    autoMode = false;
+
+    generateBoard();
+    activeCarCount = 0;
+    for (int i = 0; i < 4; i++) spawnCar();
+    for (int i = 0; i < MAX_PASSENGERS; i++) pasRow[i] = -1;
+    for (int i = 0; i < MAX_PASSENGERS; i++) spawnPassenger(i);
+
+    secondsLeft = GAME_TIME_MS / 1000;
+    startTime = glutGet(GLUT_ELAPSED_TIME);
+    nextMove = startTime;
+    nextTraffic = startTime + 550;
+    currentScreen = PLAYING;
+    updateStatus("Stop beside a passenger and press Space.");
+}
+
+// 3. Picking up, dropping off and driving
+bool atDestination() {
+    return taxiRow == taxiDestRow && taxiCol == taxiDestCol;
+}
+
+void handleSpace() {
+    if (!taxiCarrying) {
+        int i = passengerNear(taxiRow, taxiCol);
+        if (i == -1) {
+            updateStatus("Move next to a passenger first.");
+            return;
+        }
+        taxiCarrying = true;
+        taxiDestRow = pasDestRow[i];
+        taxiDestCol = pasDestCol[i];
+        spawnPassenger(i);
+        updateStatus("Passenger on board. Drive to the green square.");
+    } else if (atDestination()) {
+        taxiCarrying = false;
+        taxiDestRow = taxiDestCol = -1;
+        score += 10;
+        passengersDropped++;
+        updateStatus("Trip complete! +10 points");
+        if (passengersDropped % 2 == 0) {
+            spawnCar();
+            updateStatus("Trip complete! +10 points. Traffic is faster now.");
+        }
+    } else {
+        updateStatus("Drop off only on the green square.");
+    }
+}
