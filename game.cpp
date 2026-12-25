@@ -153,3 +153,87 @@ bool edge(int n) {
 bool street(int n) {
     return edge(n) || n % 10 == 4;
 }
+bool isCarAt(int r, int c) {
+    for (int i = 0; i < activeCarCount; i++)
+        if (carRow[i] == r && carCol[i] == c) return true;
+    return false;
+}
+
+bool isPassengerAt(int r, int c) {
+    for (int i = 0; i < MAX_PASSENGERS; i++)
+        if (pasRow[i] == r && pasCol[i] == c) return true;
+    return false;
+}
+
+int passengerNear(int r, int c) {
+    for (int i = 0; i < MAX_PASSENGERS; i++) {
+        int distance = abs(r - pasRow[i]) + abs(c - pasCol[i]);
+        if (distance == 1) return i;   // No diagonal pickups
+    }
+    return -1;
+}
+
+void generateBoard() {
+    // Split the city into four areas. Each has four road rows and columns.
+    for (int top = 0; top < GRID_SIZE; top += 10) {
+        for (int left = 0; left < GRID_SIZE; left += 10) {
+            int laneRow = top + 1;
+            int laneCol = left + 1;
+            if (GetRandInRange(0, 2) == 1) laneRow = top + 8;
+            if (GetRandInRange(0, 2) == 1) laneCol = left + 8;
+
+            for (int r = top; r < top + 10; r++) {
+                for (int c = left; c < left + 10; c++) {
+                    if (street(r) || street(c) || r == laneRow || c == laneCol)
+                        board[r][c] = ROAD;
+                    else
+                        board[r][c] = BUILDING;
+                }
+            }
+            // Open one of 36 buildings next to a street: 35 per area, 140 total.
+            int col = left + GetRandInRange(2, 7);
+            if (col >= left + 4) col++;
+            board[top + 3][col] = ROAD;
+        }
+    }
+
+    // Trees and boxes go on side roads. Main streets stay connected.
+    for (int i = 0; i < 14; i++) {
+        int r, c;
+        do {
+            r = GetRandInRange(0, GRID_SIZE);
+            c = GetRandInRange(0, GRID_SIZE);
+        } while (street(r) || street(c) || board[r][c] != ROAD);
+        if (i % 2 == 0) board[r][c] = TREE;
+        else board[r][c] = BOX;
+    }
+}
+
+void spawnPassenger(int i) {
+    int r, c;
+    do {
+        r = GetRandInRange(0, GRID_SIZE);
+        c = GetRandInRange(0, GRID_SIZE);
+    } while (street(r) || street(c) || board[r][c] != ROAD ||
+             isPassengerAt(r, c) || (r == taxiRow && c == taxiCol));
+    pasRow[i] = r;
+    pasCol[i] = c;
+
+    // Choose a middle street, away from traffic and the pickup point.
+    do {
+        r = GetRandInRange(0, GRID_SIZE);
+        c = GetRandInRange(0, GRID_SIZE);
+    } while (edge(r) || edge(c) || (r % 10 != 4 && c % 10 != 4) ||
+             abs(r - pasRow[i]) + abs(c - pasCol[i]) < 8);
+    pasDestRow[i] = r;
+    pasDestCol[i] = c;
+}
+
+// Leave space between cars so the taxi has room to pass.
+bool tooClose(int r, int c) {
+    for (int i = 0; i < activeCarCount; i++) {
+        if (r / 10 != carRow[i] / 10 || c / 10 != carCol[i] / 10) continue;
+        if (abs(r - carRow[i]) + abs(c - carCol[i]) < 3) return true;
+    }
+    return false;
+}
