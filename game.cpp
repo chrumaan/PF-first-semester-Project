@@ -315,3 +315,94 @@ void handleSpace() {
         updateStatus("Drop off only on the green square.");
     }
 }
+// Avoid charging the same collision on every timer update.
+void hit(int loss) {
+    int now = glutGet(GLUT_ELAPSED_TIME);
+    if (now < taxiHitCooldown) return;
+    score -= loss;
+    taxiHitCooldown = now + 500;
+    updateStatus("Collision! -" + Num2Str(loss) + " points");
+}
+
+void hitCar() {
+    if (taxiColor == RED_TAXI) hit(3);
+    else hit(2);
+}
+
+// Directions match dRow and dCol: up, right, down, left.
+int carDirection(int i) {
+    int r = carRow[i] % 10;
+    int c = carCol[i] % 10;
+    if (r == 0 && c < 9) return 1;
+    if (c == 9 && r < 9) return 2;
+    if (r == 9 && c > 0) return 3;
+    return 0;
+}
+
+void moveTrafficCars() {
+    for (int i = 0; i < activeCarCount; i++) {
+        int d = carDirection(i);
+        carRow[i] += dRow[d];
+        carCol[i] += dCol[d];
+        if (carRow[i] == taxiRow && carCol[i] == taxiCol) hitCar();
+    }
+}
+
+void checkOvertake(int d) {
+    // The taxi must move straight from beside a car to ahead of it.
+    if (!taxiCarrying || lastDir != d) return;
+    for (int i = 0; i < activeCarCount; i++) {
+        if (carDirection(i) != d) continue;
+        int rows = abs(taxiRow - carRow[i]);
+        int cols = abs(taxiCol - carCol[i]);
+        if (rows + cols != 1) continue;
+        if (dRow[d] != 0 && rows != 0) continue;
+        if (dCol[d] != 0 && cols != 0) continue;
+        score++;
+        overtakesCount++;
+        updateStatus("Overtake! +1 point");
+    }
+}
+
+void movePlayer(int d) {
+    int r = taxiRow + dRow[d];
+    int c = taxiCol + dCol[d];
+    if (!inside(r, c) || board[r][c] == BUILDING) return;
+
+    if (board[r][c] == TREE || board[r][c] == BOX) {
+        if (taxiColor == RED_TAXI) hit(2);
+        else hit(4);
+    } else if (isPassengerAt(r, c)) {
+        hit(5);
+    } else if (isCarAt(r, c)) {
+        hitCar();
+    } else {
+        checkOvertake(d);
+        taxiRow = r;
+        taxiCol = c;
+        lastDir = d;
+    }
+}
+
+// 4. Auto mode. Visit the nearest squares first, using only arrays and loops.
+void findPath() {
+    bool seen[GRID_SIZE][GRID_SIZE] = {};
+    int row[400], col[400], parent[400];
+    int count = 1;
+    row[0] = taxiRow;
+    col[0] = taxiCol;
+    seen[taxiRow][taxiCol] = true;
+    pathLength = 0;
+
+    bool incoming = false;
+    // Mark current traffic and avoid entering a car's next square.
+    for (int i = 0; i < activeCarCount; i++) {
+        seen[carRow[i]][carCol[i]] = true;
+        if (nextTraffic <= nextMove + 20) {
+            int d = carDirection(i);
+            int r = carRow[i] + dRow[d];
+            int c = carCol[i] + dCol[d];
+            if (abs(r - taxiRow) + abs(c - taxiCol) == 1) seen[r][c] = true;
+            if (r == taxiRow && c == taxiCol) incoming = true;
+        }
+    }
