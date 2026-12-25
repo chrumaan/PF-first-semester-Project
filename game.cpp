@@ -406,3 +406,65 @@ void findPath() {
             if (r == taxiRow && c == taxiCol) incoming = true;
         }
     }
+ // Each new square remembers the index of the square that led to it.
+    for (int i = 0; i < count; i++) {
+        bool goal;
+        if (taxiCarrying) goal = row[i] == taxiDestRow && col[i] == taxiDestCol;
+        else goal = passengerNear(row[i], col[i]) != -1;
+
+        if (goal && (i > 0 || !incoming)) {
+            // Walking backwards puts the first step at the end of the path.
+            while (i > 0) {
+                pathRows[pathLength] = row[i];
+                pathCols[pathLength] = col[i];
+                pathLength++;
+                i = parent[i];
+            }
+            return;
+        }
+
+        for (int d = 0; d < 4; d++) {
+            int r = row[i] + dRow[d];
+            int c = col[i] + dCol[d];
+            if (!inside(r, c) || seen[r][c]) continue;
+            if (board[r][c] != ROAD || isPassengerAt(r, c)) continue;
+            seen[r][c] = true;
+            row[count] = r;
+            col[count] = c;
+            parent[count] = i;
+            count++;
+        }
+    }
+    // If there is no complete route, take a safe step out of traffic.
+    if (incoming && count > 1) {
+        pathRows[0] = row[1];
+        pathCols[0] = col[1];
+        pathLength = 1;
+    }
+}
+
+void autoDriveStep() {
+    if (taxiCarrying && atDestination()) handleSpace();
+    else if (!taxiCarrying && passengerNear(taxiRow, taxiCol) != -1) handleSpace();
+
+    findPath();
+    if (pathLength == 0) return;  // Try again after traffic moves.
+    pathLength--;
+    for (int d = 0; d < 4; d++) {
+        if (taxiRow + dRow[d] == pathRows[pathLength] &&
+            taxiCol + dCol[d] == pathCols[pathLength]) {
+            movePlayer(d);
+            return;
+        }
+    }
+}
+
+// 5. Drawing with the supplied utility functions
+
+int screenX(int col) {
+    return BOARD_X + col * CELL_SIZE;
+}
+
+int screenY(int row) {
+    return BOARD_Y + (GRID_SIZE - 1 - row) * CELL_SIZE;
+}
